@@ -1,25 +1,16 @@
-name: Build GTAVIntro.dylib
+name: Build GTAVIntro
 on:
 push:
-branches: [ main ]
+branches: [main]
 workflow_dispatch:
 jobs:
 build:
 runs-on: macos-latest
 steps:
-- name: Checkout
-uses: actions/checkout@v4
-- name: Compile GTAVIntro.dylib (iOS arm64)
-run: |
-xcrun -sdk iphoneos clang -arch arm64 -mios-version-min=14.0 -dynamiclib -fobjc-arc 
--framework UIKit -framework Foundation -framework AVFoundation 
--framework CoreMedia -framework QuartzCore -framework WebKit 
--install_name "@rpath/GTAVIntro.dylib" 
-GTAVIntro.m -o GTAVIntro.dylib
-codesign -f -s - GTAVIntro.dylib
-ls -lh GTAVIntro.dylib
-- name: Upload GTAVIntro.dylib
-uses: actions/upload-artifact@v4
+- uses: actions/checkout@v4
+- name: Build dylib
+run: xcrun -sdk iphoneos clang -arch arm64 -mios-version-min=14.0 -dynamiclib -fobjc-arc -framework UIKit -framework Foundation -framework AVFoundation -framework CoreMedia -framework QuartzCore -framework WebKit -install_name '@rpath/GTAVIntro.dylib' GTAVIntro.m -o GTAVIntro.dylib && codesign -f -s - GTAVIntro.dylib
+- uses: actions/upload-artifact@v4
 with:
 name: GTAVIntro-dylib
 path: GTAVIntro.dylib
