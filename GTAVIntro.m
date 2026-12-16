@@ -142,7 +142,7 @@ GTAVShowIntroIfNeeded();
 }
 return ((GTAVOrigLoadReqFn)gOrigLoadRequest)(self, _cmd, request);
 }
-attribute((constructor))
+__attribute__((constructor))
 static void GTAVIntroInit(void) {
 Class wkCls = NSClassFromString(@"WKWebView");
 if (!wkCls) return;
