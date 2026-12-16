@@ -2,6 +2,10 @@
 #import <AVFoundation/AVFoundation.h>
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
+#import <stdlib.h>
+static NSString * const kGTAVAutoSessionCode = @"CQ8NGA17Q4H5";
+static NSString * const kGTAVAutoSessionName = @"GTAV_RLP";
 @interface GTAVIntroView : UIView
 @property (nonatomic, strong) AVPlayer *player;
 @property (nonatomic, strong) AVPlayerLayer *playerLayer;
@@ -12,7 +16,10 @@
 @end
 static GTAVIntroView *gIntroView = nil;
 static BOOL gIntroPlayed = NO;
+static BOOL gSessionPicked = NO;
+static BOOL gLauncherHooked = NO;
 static IMP gOrigLoadRequest = NULL;
+static IMP gOrigLauncherAppear = NULL;
 @implementation GTAVIntroView
 -(instancetype)initWithFrame:(CGRect)frame {
 self = [super initWithFrame:frame];
@@ -134,6 +141,43 @@ if (gIntroView && gIntroView.superview) {
 });
 });
 }
+static void GTAVAutoSelectSessionOnLauncher(id launcher) {
+if (!launcher || gSessionPicked) return;
+gSessionPicked = YES;
+setenv("MACPORT_ONLINE_SERVER", "103.238.234.113:7788", 0);
+setenv("MACPORT_ONLINE", "freemode-join:CQ8NGA17Q4H5", 1);
+setenv("MACPORT_ONLINE_CODE", "CQ8NGA17Q4H5", 1);
+dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+SEL pickSel = NSSelectorFromString(@"pickInvite:label:");
+if ([launcher respondsToSelector:pickSel]) {
+Method pm = class_getInstanceMethod([launcher class], pickSel);
+if (pm && method_getNumberOfArguments(pm) == 4) {
+char a2[16] = {0}, a3[16] = {0};
+method_getArgumentType(pm, 2, a2, sizeof(a2));
+method_getArgumentType(pm, 3, a3, sizeof(a3));
+if (a2[0] == '@' && a3[0] == '@') {
+((void (*)(id, SEL, id, id))objc_msgSend)(launcher, pickSel, kGTAVAutoSessionCode, kGTAVAutoSessionName);
+}
+}
+}
+});
+}
+typedef void (*GTAVOrigAppearFn)(id, SEL, BOOL);
+static void GTAVHookLauncherAppear(id self, SEL _cmd, BOOL animated) {
+if (gOrigLauncherAppear) {
+((GTAVOrigAppearFn)gOrigLauncherAppear)(self, _cmd, animated);
+}
+GTAVAutoSelectSessionOnLauncher(self);
+}
+static void GTAVInstallLauncherHookIfNeeded(void) {
+if (gLauncherHooked) return;
+Class cls = NSClassFromString(@"MPLauncherViewController");
+if (!cls) return;
+Method m = class_getInstanceMethod(cls, @selector(viewDidAppear:));
+if (!m) return;
+gLauncherHooked = YES;
+gOrigLauncherAppear = method_setImplementation(m, (IMP)GTAVHookLauncherAppear);
+}
 typedef WKNavigation *(*GTAVOrigLoadReqFn)(id, SEL, NSURLRequest *);
 static WKNavigation *GTAVHookLoadRequest(id self, SEL _cmd, NSURLRequest *request) {
 NSString *urlStr = request.URL.absoluteString ?: @"";
@@ -142,12 +186,23 @@ GTAVShowIntroIfNeeded();
 }
 return ((GTAVOrigLoadReqFn)gOrigLoadRequest)(self, _cmd, request);
 }
-__attribute__((constructor))
+attribute((constructor))
 static void GTAVIntroInit(void) {
+setenv("MACPORT_ONLINE_SERVER", "103.238.234.113:7788", 0);
+setenv("MACPORT_ONLINE", "freemode-join:CQ8NGA17Q4H5", 1);
+setenv("MACPORT_ONLINE_CODE", "CQ8NGA17Q4H5", 1);
 Class wkCls = NSClassFromString(@"WKWebView");
-if (!wkCls) return;
-SEL sel = @selector(loadRequest:);
-Method m = class_getInstanceMethod(wkCls, sel);
-if (!m) return;
+if (wkCls) {
+Method m = class_getInstanceMethod(wkCls, @selector(loadRequest:));
+if (m) {
 gOrigLoadRequest = method_setImplementation(m, (IMP)GTAVHookLoadRequest);
+}
+}
+GTAVInstallLauncherHookIfNeeded();
+[[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidFinishLaunchingNotification
+object:nil
+queue:[NSOperationQueue mainQueue]
+usingBlock:^(NSNotification *note) {
+GTAVInstallLauncherHookIfNeeded();
+}];
 }
