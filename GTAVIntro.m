@@ -186,7 +186,7 @@ GTAVShowIntroIfNeeded();
 }
 return ((GTAVOrigLoadReqFn)gOrigLoadRequest)(self, _cmd, request);
 }
-attribute((constructor))
+__attribute__((constructor))
 static void GTAVIntroInit(void) {
 setenv("MACPORT_ONLINE_SERVER", "103.238.234.113:7788", 0);
 setenv("MACPORT_ONLINE", "freemode-join:CQ8NGA17Q4H5", 1);
