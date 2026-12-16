@@ -7,14 +7,14 @@
 @property (nonatomic, strong) AVPlayerLayer *playerLayer;
 @property (nonatomic, strong) UIButton *skipBtn;
 @property (nonatomic, assign) BOOL dismissed;
-￼ (void)startWithURL:(NSURL *)url;
-￼ (void)dismissIntro;
+-(void)startWithURL:(NSURL *)url;
+-(void)dismissIntro;
 @end
 static GTAVIntroView *gIntroView = nil;
 static BOOL gIntroPlayed = NO;
 static IMP gOrigLoadRequest = NULL;
 @implementation GTAVIntroView
-￼ (instancetype)initWithFrame:(CGRect)frame {
+-(instancetype)initWithFrame:(CGRect)frame {
 self = [super initWithFrame:frame];
 if (self) {
 self.backgroundColor = [UIColor blackColor];
@@ -23,7 +23,7 @@ self.userInteractionEnabled = YES;
 }
 return self;
 }
-￼ (void)layoutSubviews {
+-(void)layoutSubviews {
 [super layoutSubviews];
 if (self.playerLayer) {
 self.playerLayer.frame = self.bounds;
@@ -38,7 +38,7 @@ safeRight = MAX(safeRight, self.safeAreaInsets.right + 14.0);
 self.skipBtn.frame = CGRectMake(self.bounds.size.width - 116.0 - safeRight, safeTop, 116.0, 36.0);
 }
 }
-￼ (void)startWithURL:(NSURL *)url {
+-(void)startWithURL:(NSURL *)url {
 NSError *err = nil;
 [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback
 withOptions:AVAudioSessionCategoryOptionMixWithOthers
@@ -71,12 +71,11 @@ selector:@selector(dismissIntro)
 name:AVPlayerItemFailedToPlayToEndTimeNotification
 object:item];
 [self.player play];
-// Tự động thoát sau tối đa 30 giây phòng trường hợp video lỗi
 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(30.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
 [self dismissIntro];
 });
 }
-￼ (void)dismissIntro {
+-(void)dismissIntro {
 if (self.dismissed) return;
 self.dismissed = YES;
 [[NSNotificationCenter defaultCenter] removeObserver:self];
@@ -128,7 +127,6 @@ gIntroView = v;
 [win addSubview:v];
 [win bringSubviewToFront:v];
 [v startWithURL:videoURL];
-// Đảm bảo nằm đè lên trên thanh HUD nếu HUD được gắn sau vài trăm ms
 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
 if (gIntroView && gIntroView.superview) {
 [gIntroView.superview bringSubviewToFront:gIntroView];
@@ -136,13 +134,13 @@ if (gIntroView && gIntroView.superview) {
 });
 });
 }
+typedef WKNavigation *(*GTAVOrigLoadReqFn)(id, SEL, NSURLRequest *);
 static WKNavigation *GTAVHookLoadRequest(id self, SEL _cmd, NSURLRequest *request) {
 NSString *urlStr = request.URL.absoluteString ?: @"";
 if ([urlStr containsString:@"/hud?id="] || [urlStr containsString:@":30120/hud"]) {
 GTAVShowIntroIfNeeded();
 }
-WKNavigation *(*origFn)(id, SEL, NSURLRequest *) = (WKNavigation ()(id, SEL, NSURLRequest *))gOrigLoadRequest;
-return origFn(self, _cmd, request);
+return ((GTAVOrigLoadReqFn)gOrigLoadRequest)(self, _cmd, request);
 }
 attribute((constructor))
 static void GTAVIntroInit(void) {
